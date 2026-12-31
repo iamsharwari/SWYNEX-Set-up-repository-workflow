@@ -1,7 +1,5 @@
-
 import pytest
 from scripts.validate import REQUIRED_COLUMNS, validate_rows
-
 
 VALID_ROW = {
     "run_id": "RUN-0001",
