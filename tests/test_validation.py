@@ -1,6 +1,5 @@
 
 import pytest
-
 from scripts.validate import REQUIRED_COLUMNS, validate_rows
 
 
