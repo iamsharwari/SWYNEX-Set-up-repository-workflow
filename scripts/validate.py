@@ -1,3 +1,4 @@
+
 import csv
 from pathlib import Path
 
@@ -8,8 +9,45 @@ REQUIRED_COLUMNS = {
     "stage",
     "status",
     "duration_seconds",
-    "version"
+    "version",
 }
+
+VALID_STAGES = {"received", "processing", "shipped", "complete"}
+VALID_STATUSES = {"pending", "open", "closed"}
+
+
+def validate_rows(rows, columns):
+    """Validate delivery pipeline records."""
+    errors = []
+
+    if not REQUIRED_COLUMNS.issubset(set(columns or [])):
+        errors.append("Missing required columns.")
+        return errors
+
+    if not rows:
+        errors.append("Dataset is empty.")
+        return errors
+
+    run_ids = [row.get("run_id", "").strip() for row in rows]
+
+    if not all(run_ids) or len(run_ids) != len(set(run_ids)):
+        errors.append("Run IDs must be present and unique.")
+
+    for index, row in enumerate(rows, start=1):
+        try:
+            duration = float(row.get("duration_seconds", ""))
+            if duration < 0:
+                raise ValueError
+        except (ValueError, TypeError):
+            errors.append(f"Invalid duration at row {index}.")
+
+        if row.get("stage", "").strip() not in VALID_STAGES:
+            errors.append(f"Invalid stage at row {index}.")
+
+        if row.get("status", "").strip() not in VALID_STATUSES:
+            errors.append(f"Invalid status at row {index}.")
+
+    return errors
 
 
 def validate_data():
@@ -19,43 +57,46 @@ def validate_data():
         print("FAIL: Practice data file not found.")
         return False
 
-    with open(DATA_FILE, "r", newline="", encoding="utf-8") as file:
+    with open(DATA_FILE, newline="", encoding="utf-8") as file:
         reader = csv.DictReader(file)
-
-        # Test 1: Required columns
-        columns_ok = REQUIRED_COLUMNS.issubset(set(reader.fieldnames or []))
-        print(f"Test 1 - Required columns: {'PASS' if columns_ok else 'FAIL'}")
-
-        if not columns_ok:
-            return False
-
+        columns = reader.fieldnames or []
         rows = list(reader)
 
-    # Test 2: Data is not empty
-    data_ok = len(rows) > 0
-    print(f"Test 2 - Dataset is not empty: {'PASS' if data_ok else 'FAIL'}")
+    errors = validate_rows(rows, columns)
 
-    # Test 3: Run IDs are unique and present
-    run_ids = [row["run_id"].strip() for row in rows]
-    unique_ok = all(run_ids) and len(run_ids) == len(set(run_ids))
-    print(f"Test 3 - Unique run IDs: {'PASS' if unique_ok else 'FAIL'}")
+    checks = {
+        "Required columns": REQUIRED_COLUMNS.issubset(set(columns)),
+        "Dataset is not empty": bool(rows),
+        "Unique run IDs": (
+            bool(rows)
+            and all(row.get("run_id", "").strip() for row in rows)
+            and len({
+                row.get("run_id", "").strip() for row in rows
+            }) == len(rows)
+        ),
+        "Valid durations": not any(
+            "Invalid duration" in error for error in errors
+        ),
+        "Valid stages": not any(
+            "Invalid stage" in error for error in errors
+        ),
+        "Valid statuses": not any(
+            "Invalid status" in error for error in errors
+        ),
+    }
 
-    # Test 4: Duration values are valid
-    duration_ok = True
+    for number, (name, passed) in enumerate(checks.items(), start=1):
+        print(f"Test {number} - {name}: {'PASS' if passed else 'FAIL'}")
 
-    for row in rows:
-        try:
-            duration = float(row["duration_seconds"])
-            if duration < 0:
-                duration_ok = False
-        except (ValueError, TypeError):
-            duration_ok = False
+    for error in errors:
+        print("ERROR:", error)
 
-    print(f"Test 4 - Valid durations: {'PASS' if duration_ok else 'FAIL'}")
+    success = not errors
 
-    success = columns_ok and data_ok and unique_ok and duration_ok
-
-    print("\nFinal result:", "VALIDATION PASSED" if success else "VALIDATION FAILED")
+    print(
+        "\nFinal result:",
+        "VALIDATION PASSED" if success else "VALIDATION FAILED",
+    )
     print("Total records:", len(rows))
 
     return success
