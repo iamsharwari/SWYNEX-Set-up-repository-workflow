@@ -1,5 +1,8 @@
+
 import pytest
+
 from scripts.validate import REQUIRED_COLUMNS, validate_rows
+
 
 VALID_ROW = {
     "run_id": "RUN-0001",
@@ -12,6 +15,7 @@ VALID_ROW = {
 
 def test_valid_dataset():
     rows = [VALID_ROW.copy()]
+
     errors = validate_rows(rows, REQUIRED_COLUMNS)
 
     assert errors == []
