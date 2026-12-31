@@ -1,17 +1,19 @@
-name: Delivery Pipeline Validation
+
+name: Delivery Pipeline CI
 
 on:
   push:
     branches:
       - main
-      - feature/initial-workflow
+      - feature/task2-ci-tests
 
   pull_request:
     branches:
       - main
 
 jobs:
-  validate:
+  lint:
+    name: Lint Gate
     runs-on: ubuntu-latest
 
     steps:
@@ -23,5 +25,30 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install Ruff
+        run: pip install ruff
+
+      - name: Run lint checks
+        run: ruff check scripts tests
+
+  test:
+    name: Test Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install pytest
+
       - name: Run dataset validation
         run: python scripts/validate.py
+
+      - name: Run automated tests
+        run: python -m pytest -v
